@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Bar speed</title>
+<meta name="claude:search" content="Velocity-based training monitor that measures barbell speed in m/s with a phone camera or a recorded video. The lifter fits a yellow ring over the weight plate, lifts, and gets mean and peak velocity, range of motion and velocity loss for every rep, with a training log and a load-velocity chart. Blue and white, with a large live number. Also known as a VBT app, bar speed tracker or camera-based linear transducer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1450b8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#153f8a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Bar speed">
+<meta name="description" content="Measure barbell velocity in m/s with your phone camera. Free, and nothing leaves your phone.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/192.png"><link rel="apple-touch-icon" href="icons/180.png">
+<style>
+@font-face{font-family:"Barlow";font-weight:400;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121314);--ink:light-dark(#10131a,#f1f2f4);--dim:light-dark(#555b66,#a9adb5);--line:light-dark(#d5d8de,#34373c);--soft:light-dark(#f0f2f5,#1e2023);--blue:light-dark(#1450b8,#6b9df2);--field:light-dark(#1450b8,#153f8a);--red:light-dark(#c4221a,#ff7a6e);--ring:#ffd21f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:34px}h2{font-size:30px}h3{font-size:21px;font-weight:600}
+p{margin:0;max-width:66ch}small,.dim{color:var(--dim);font-size:14px}
+header{background:var(--field);color:#fff;display:flex;align-items:center;gap:16px;padding:10px max(4vw,16px)}
+header nav{margin-left:auto;display:flex;gap:18px}header a{color:#fff;padding:10px 0;white-space:nowrap}
+.wrap{max-width:1240px;margin:auto;padding:0 max(4vw,16px)}
+.top{display:grid;gap:24px;padding-block:0 32px}
+@media(max-width:859px){.top{padding-inline:0}.side{padding-inline:16px}}
+@media(min-width:860px){.top{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);padding-top:24px;align-items:start}}
+.stage{position:relative;background:#1b1d20;color:#fff;overflow:hidden;height:min(78dvh,720px);display:flex;flex-direction:column}.placing{height:min(94dvh,820px)}.view{position:relative;flex:1 1 0;min-height:0}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#draw{outline-offset:-4px}.placing #draw{touch-action:none;cursor:move}
+.bar{padding:12px 16px 16px;background:#101214;display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.row>.grow{flex:1 1 140px}
+button,.btn{font:600 16px/1.2 Barlow,system-ui,sans-serif;min-height:44px;padding:10px 16px;border:0;border-radius:6px;background:var(--soft);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.stage button,.stage .btn{background:#3a3e45;color:#fff}
+.stage .go,.go{background:var(--ring);color:#14161a}
+button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible,canvas:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid light-dark(#10131a,#fff);outline-offset:2px}
+.stage :focus-visible{outline-color:#fff}
+input,select{font:500 16px Barlow,system-ui,sans-serif;min-height:44px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--ring)}input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--blue)}
+label{display:grid;gap:4px;font-size:14px;font-weight:500}label.check{display:flex;align-items:center;gap:10px;font-size:16px;min-height:44px}
+.vh{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+.form{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.form>*{grid-column:span 3}.form .w{grid-column:span 6}.form .s{grid-column:span 2}
+.side{display:grid;gap:24px}
+/* live readout */
+#hud .t{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;gap:12px;padding:12px 16px;background:#101214cc;font-weight:600}
+#hud .b{background:#101214;padding:8px 16px 76px;text-align:center}
+#big{font-size:clamp(96px,min(36vw,26vh),300px);line-height:.9;font-variant-numeric:tabular-nums}
+#hud .b.stop{background:#b3160f}
+#end{position:absolute;right:16px;left:16px;bottom:16px}
+.live .stage{position:fixed;inset:0;height:auto;z-index:9}
+body.live{overflow:hidden}
+/* reps */
+.reps{display:grid;gap:4px}.rep{display:grid;grid-template-columns:1.4em minmax(0,1fr) 3em 3em 3.4em 44px;gap:8px;align-items:center;font-variant-numeric:tabular-nums}
+.rep.h{color:var(--dim);font-size:14px}.rep>:nth-child(n+3){text-align:right}
+.tr{height:18px}.tr i{display:block;height:100%;background:var(--blue);border-radius:0 4px 4px 0}
+.over .tr i{background:var(--red)}.over .l{color:var(--red);font-weight:600}
+.x{background:none;color:var(--dim);padding:0;font-size:20px;min-width:44px}
+.fig{display:flex;flex-wrap:wrap;gap:8px 28px}.fig .num{font-size:44px;display:block}
+.log{border-top:2px solid var(--ink)}.log h3{padding:18px 0 6px}
+details{border-top:1px solid var(--line)}summary{padding:12px 0;cursor:pointer;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1.3fr) 4.6em 3.4em;gap:10px;list-style:none;font-variant-numeric:tabular-nums}
+summary::-webkit-details-marker{display:none}summary>:nth-child(n+3){text-align:right}summary b{font-weight:600}
+details>div{padding:0 0 18px;display:grid;gap:14px}
+section{padding-block:36px}.alt{background:var(--soft)}.alt input,.alt select{background:var(--bg)}.alt button{background:var(--bg)}
+.two{display:grid;gap:28px}@media(min-width:860px){.two{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+svg{display:block;width:100%;height:300px;overflow:visible}svg text{fill:var(--dim);font:13px Barlow,system-ui,sans-serif}
+.pt:focus{outline:none}.pt:hover circle,.pt:focus circle{r:8px}
+ol{margin:0;padding-left:1.3em;display:grid;gap:10px;max-width:68ch}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:#14161a;color:#fff;padding:8px 8px 8px 16px;border-radius:6px;display:flex;gap:12px;align-items:center;z-index:20;border:1px solid #555}
+#toast button{background:#3a3e45;color:#fff}
+</style></head><body>
+<header><h1>Bar speed</h1><nav><a href="#setup">Phone setup</a><a href="#get" id="getL" hidden>Get the app</a></nav></header>
+<div class="wrap top">
+ <div class="stage" id="stage"><div class="view">
+  <video id="vid" muted playsinline hidden></video><canvas id="sim" width="720" height="960"></canvas>
+  <canvas id="draw" tabindex="0" aria-label="Camera view. Arrow keys move the ring, plus and minus resize it."></canvas></div>
+  <div class="bar" id="idle">
+   <p id="msg">Fit the ring to a plate and lift. Every rep is measured in m/s.</p>
+   <div class="row"><button class="go grow" id="cam">Use camera</button><label class="btn grow" for="file">Measure a video<input class="vh" type="file" id="file" accept="video/*"></label><button class="grow" id="demo">Watch the demo</button></div>
+  </div>
+  <div class="bar" id="place" hidden>
+   <p id="tip"></p>
+   <label id="seekL" hidden>Start point in the video<input type="range" id="seek" min="0" max="1000" value="0"></label>
+   <label>Ring size<input type="range" id="size" min="10" max="100" step="0.2"></label>
+   <div class="row"><button id="snap">Snap to edge</button><button id="flip">Flip camera</button><button id="close">Close</button><button class="go grow" id="start">Start set</button></div>
+  </div>
+  <div id="hud" hidden><div class="t"><span id="hs">Tracking</span><span id="hv" class="num"></span></div>
+   <div class="b" id="hb"><div class="num" id="big">0.00</div><div id="sub">Lift when ready</div></div></div>
+  <button id="end" class="go" hidden>End set</button>
+ </div>
+ <div class="side">
+  <div class="form">
+   <label class="w" for="ex">Lift<select id="ex"></select></label>
+   <label class="s" for="load">Load<input id="load" type="number" inputmode="decimal" min="0" step="any" placeholder="185"></label>
+   <label class="s" for="unit">Unit<select id="unit"><option>lb<option>kg</select></label>
+   <label class="s" for="vl">Stop cue<select id="vl"><option value="0">Off<option value="10">10% loss<option value="20">20% loss<option value="30">30% loss<option value="40">40% loss</select></label>
+   <label class="s" for="dia">Plate width<input id="dia" type="number" inputmode="decimal" min="1" step="any"></label>
+   <label class="s" for="du">Measured in<select id="du"><option>in<option>cm</select></label>
+   <label class="s check" for="voice"><input type="checkbox" id="voice"> Read aloud</label>
+   <small class="w">Measure your plate edge to edge. Full-size Olympic plates are 17.7 in (45 cm), but many home plates are smaller, and a 5% error here is a 5% error in every velocity.</small>
+  </div>
+  <div id="now"></div>
+ </div>
+</div>
+<section class="alt"><div class="wrap two">
+ <div><h2 id="lvT">Load and velocity</h2><p class="dim" id="lvS" style="margin:6px 0 14px"></p><svg id="lv" role="img" aria-label="Best rep velocity at each load"></svg></div>
+ <div style="display:grid;gap:14px;align-content:start"><div class="fig"><div><span class="num" id="rm"></span><span id="rmS"></span></div></div>
+ <label for="mvt" id="mvtL" style="max-width:220px">Velocity at your 1RM, m/s<input id="mvt" type="number" inputmode="decimal" step="0.01" min="0.05" max="1"></label>
+ <small id="mvtS">The starting value is a typical group average. People differ, so replace it with the speed of a true max from your sensor at school if you have one.</small></div>
+</div></section>
+<section><div class="wrap"><div class="row" style="margin-bottom:16px"><h2 class="grow">Training log</h2><button id="csv" hidden>Export CSV</button></div><div id="log"></div></div></section>
+<section class="alt" id="get" hidden><div class="wrap two">
+ <div style="display:grid;gap:16px;align-content:start" id="inst"><h2>Put it on your phone</h2>
+  <button class="go" id="install" hidden style="justify-self:start;background:var(--ring)">Install app</button>
+  <p><b>iPhone:</b> open this page in Safari, tap the Share button, then Add to Home Screen.</p>
+  <p><b>Android:</b> open this page in Chrome, tap the three-dot menu, then Install app or Add to Home screen.</p>
+  <p>After that it opens from its own icon and works without a connection.</p></div>
+ <div style="display:grid;gap:16px;align-content:start"><h2>Share with teammates</h2>
+  <p>Anyone with the link can install it, with no account. Each phone keeps its own training log, so nobody sees anyone else's sets.</p>
+  <button id="share" style="justify-self:start">Share link</button>
+  <p class="dim">Logs live only on the phone. Export a CSV now and then, because removing the app deletes its log.</p></div>
+</div></section>
+<section id="setup"><div class="wrap two">
+ <div style="display:grid;gap:16px;align-content:start"><h2>Phone setup</h2><ol>
+  <li>Allow the camera when your phone asks. Video is measured on the phone and is never uploaded.</li>
+  <li>Stand the phone upright and level, side-on to the lift, so the end plate looks like a full circle. Use a tripod or lean it on something solid.</li>
+  <li>Put it 6 to 10 ft (2 to 3 m) away at about the middle of the bar's travel. The whole lift has to stay in the picture. Use the normal 1x lens; wide lenses bend distances.</li>
+  <li>Light the plate well. In dim rooms phones drop their frame rate and blur the plate.</li>
+  <li>With the bar in its start position, fit the ring to the plate's outer edge and press Start set. Keep people from walking between the phone and the plate.</li></ol></div>
+ <div style="display:grid;gap:16px;align-content:start"><h2>How far to trust it</h2>
+  <p>Range of motion is the easiest check. Tape-measure how far your bar travels; if the app agrees within an inch, the scale is right.</p>
+  <p>Mean velocity is the number to train from. Peak velocity is noisier, and quick lifts such as cleans read low at 30 frames per second, so film those at 60.</p>
+  <p>For recorded videos use normal video, not slow motion. Phones often export slow motion with the slowed timing built in, which makes every rep look slow.</p>
+  <p>Sensors differ in how they mark the start and end of a rep. Compare the app with itself from week to week, and test one set beside your school sensor before mixing the two logs.</p></div>
+</div></section>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+<script src="core.js"></script>
+<script>{
+const $=i=>document.getElementById(i),V=window.VBT;
+// m: headline metric. rom: smallest travel counted (m). top: starts with a descent. mvt: velocity at 1RM
+const EX={squat:{n:'Back squat',m:'mv',rom:.25,top:1,mvt:.3},front:{n:'Front squat',m:'mv',rom:.25,top:1,mvt:.3},bench:{n:'Bench press',m:'mv',rom:.15,top:1,mvt:.17},dead:{n:'Deadlift',m:'mv',rom:.25,top:0,mvt:.15},press:{n:'Overhead press',m:'mv',rom:.25,top:0,mvt:.2},row:{n:'Barbell row',m:'mv',rom:.18,top:0,mvt:0},rdl:{n:'Romanian deadlift',m:'mv',rom:.2,top:1,mvt:0},clean:{n:'Power clean',m:'pv',rom:.5,top:0,mvt:0},snatch:{n:'Power snatch',m:'pv',rom:.7,top:0,mvt:0},jump:{n:'Jump squat',m:'pv',rom:.25,top:1,mvt:0},other:{n:'Other lift',m:'mv',rom:.15,top:0,mvt:0}};
+const exOf=s=>EX[s.ex]||EX.other,KG=.45359237;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('barspeed.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('barspeed.'+k,JSON.stringify(v))}catch{}}};
+
+/* settings */
+const cfg=Object.assign({ex:'squat',load:'',unit:'lb',vl:'20',dia:17.7,du:'in',voice:true,mvt:{}},store.get('cfg',{}));
+$('ex').innerHTML=Object.entries(EX).map(([k,e])=>`<option value="${k}">${e.n}</option>`).join('');
+const FIELDS=['ex','load','unit','vl','dia','du'];
+for(const f of FIELDS)$(f).value=cfg[f]; $('voice').checked=cfg.voice;
+for(const f of FIELDS)$(f).addEventListener('input',()=>{
+ if(f==='du'&&cfg.du!==$('du').value){const d=+$('dia').value;$('dia').value=cfg.dia=+(d*($('du').value==='cm'?2.54:1/2.54)).toFixed(1)}
+ cfg[f]=$(f).value;store.set('cfg',cfg);
+ if(f==='ex'||f==='unit')chart();if(f==='vl'||f==='ex')renderNow()});
+$('voice').onchange=()=>{cfg.voice=$('voice').checked;store.set('cfg',cfg)};
+const diaM=()=>{const d=+cfg.dia;return d>0?d*(cfg.du==='in'?.0254:.01):.45};
+
+/* saved sets: this browser first, then synced to the account when available */
+const clean=s=>s&&/^[\w-]{4,40}$/.test(s.id)?(s.del?{id:s.id,del:true,upd:+s.upd||0}:{id:s.id,upd:+s.upd||0,at:+s.at||0,ex:EX[s.ex]?s.ex:'other',load:+s.load||0,unit:s.unit==='kg'?'kg':'lb',src:s.src==='video'?'video':'camera',reps:(Array.isArray(s.reps)?s.reps:[]).map(r=>({mv:+r.mv||0,pv:+r.pv||0,rom:+r.rom||0,dur:+r.dur||0}))}):null;
+let all=new Map(store.get('sets',[]).map(clean).filter(Boolean).map(s=>[s.id,s])),col=null,busy=Promise.resolve();const timers={};
+const persist=()=>store.set('sets',[...all.values()]);
+const push=id=>{if(!col)return;clearTimeout(timers[id]);timers[id]=setTimeout(()=>{busy=busy.then(()=>col.doc(id).set(all.get(id))).catch(()=>toast('Saved on this device only. Sync will retry next time you open the page.'))},1200)};
+const save=s=>{if(s.demo)return;s.upd=Date.now();all.set(s.id,s);persist();push(s.id)};
+const sets=()=>[...all.values()].filter(s=>!s.del&&s.reps.length).sort((a,b)=>b.at-a.at);
+(async()=>{try{if(!window.claude?.use)return;const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;const id=await user.id();if(!id)return;
+ const c=db.collection('data/users/'+id),snap=await c.get();const seen=new Map();
+ snap.docs.forEach(d=>{const s=clean(d.data());if(s){seen.set(s.id,s.upd);const mine=all.get(s.id);if(!mine||mine.upd<s.upd)all.set(s.id,s)}});
+ col=c;persist();for(const s of all.values())if((seen.get(s.id)??-1)<s.upd)push(s.id);renderLog();chart()}catch{}})();
+
+/* scene for the still and the demo: a squat seen from the side */
+const sim=$('sim'),sc=sim.getContext('2d'),PX=430,FLOOR=880;
+const DEMO=[.72,.69,.62,.55,.46],DROP=.6,segs=[];{let t=1.2;for(const v of DEMO){segs.push([t,t+1.1,-1]);t+=1.2;segs.push([t,t+DROP/v,1]);t+=DROP/v+.7}segs.end=t+.4}
+const demoY=t=>{let y=0;for(const[a,b,m]of segs)y+=t<=a?0:t>=b?m:m*(1-Math.cos(Math.PI*(t-a)/(b-a)))/2;return y*DROP};
+function scene(y){const c=sc,W=720,X=350,m=(x,h)=>[X+x*PX,FLOOR-h*PX];
+ c.fillStyle='#c9d3dc';c.fillRect(0,0,W,960);c.fillStyle='#b9c5d0';for(let i=0;i<5;i++)c.fillRect(i*170-30,0,6,FLOOR);
+ c.fillStyle='#8fa1b2';c.fillRect(0,FLOOR-150,W,150);c.fillStyle='#33383f';c.fillRect(0,FLOOR-10,W,90);c.fillStyle='#262a30';c.fillRect(0,FLOOR+22,W,60);
+ c.fillStyle='#1450b8';c.fillRect(560,150,44,FLOOR-150);c.fillStyle='#0f3f92';c.fillRect(590,150,14,FLOOR-150);c.fillStyle='#e8edf2';for(let i=0;i<13;i++)c.fillRect(570,180+i*52,10,14);c.fillStyle='#0f3f92';c.fillRect(500,FLOOR-26,170,26);
+ const d=-y/DROP,hip=[-.33*d,.9-.47*d+.0],an=[.02,.07],bar=[.02,1.42+y];
+ const dx=hip[0]-an[0],dy=hip[1]-an[1],D=Math.min(.855,Math.hypot(dx,dy)),h=Math.sqrt(.43*.43-D*D/4),kn=[an[0]+dx/2+h*dy/D,an[1]+dy/2-h*dx/D];
+ const limb=(a,b,w,col)=>{c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';c.beginPath();c.moveTo(...m(...a));c.lineTo(...m(...b));c.stroke()};
+ const sh=[bar[0]+.03,bar[1]-.02];
+ limb([an[0]-.05,.03],[an[0]+.17,.03],26,'#f4f5f6');limb(an,kn,46,'#c98d68');limb(kn,hip,66,'#23272e');limb(hip,sh,84,'#d9dde2');limb([hip[0]+.02,hip[1]+.03],[sh[0]+.02,sh[1]-.04],50,'#eef0f3');
+ limb(sh,[sh[0]+.07,sh[1]+.1],34,'#c98d68');c.fillStyle='#c98d68';c.beginPath();c.arc(...m(sh[0]+.1,sh[1]+.2),44,0,7);c.fill();c.fillStyle='#3a2a22';c.beginPath();c.arc(...m(sh[0]+.085,sh[1]+.225),45,2.7,6.1);c.fill();
+ const[px,py]=m(...bar),R=.225*PX,o=(r,f)=>{c.fillStyle=f;c.beginPath();c.arc(px,py,r,0,7);c.fill()};
+ o(R,'#8e1710');o(R-4,'#c4221a');o(R*.72,'#a81b14');o(R*.66,'#c4221a');o(R*.3,'#d9dde2');o(R*.2,'#8a919a');o(R*.13,'#e9ecef');
+ c.save();c.translate(px,py);c.rotate(y*.4);c.fillStyle='#fff';c.font='700 30px "Barlow Condensed",sans-serif';c.textAlign='center';c.fillText('25 KG',0,-R*.42);c.fillText('25 KG',0,R*.6);c.restore();
+ return{x:px,y:py,r:R}}
+
+/* stage */
+const vid=$('vid'),draw=$('draw'),dc=draw.getContext('2d'),work=document.createElement('canvas'),wc=work.getContext('2d',{willReadFrequently:true});
+let mode='idle',kind='sim',facing='environment',stream=null,url=null,ring=null,trk=null,det=null,cur=null,trail=[],clock='now',samples=[],stamps=[],lastT=-1,vel=[],gen=0,wake=null,stopped=false,ac=null;
+const el=()=>kind==='sim'?sim:vid,vw=()=>kind==='sim'?720:vid.videoWidth,vh=()=>kind==='sim'?960:vid.videoHeight;
+function fit(){const b=draw.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),w=Math.round(b.width*d),h=Math.round(b.height*d);if(draw.width!==w||draw.height!==h){draw.width=w;draw.height=h}
+ const s=Math.min(b.width/(vw()||1),b.height/(vh()||1));return{s,d,ox:(b.width-vw()*s)/2,oy:(b.height-vh()*s)/2,b}}
+function overlay(){const f=fit(),c=dc;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,draw.width,draw.height);if(!ring)return;
+ c.setTransform(f.d*f.s,0,0,f.d*f.s,f.d*f.ox,f.d*f.oy);const u=1/f.s;
+ if(trail.length>1){c.strokeStyle='#ffd21f';c.lineWidth=3*u;c.lineJoin='round';c.beginPath();trail.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.stroke()}
+ c.lineWidth=6*u;c.strokeStyle='#0008';c.beginPath();c.arc(ring.x,ring.y,ring.r,0,7);c.stroke();c.lineWidth=3*u;c.strokeStyle=trk?.lost?'#ff7a6e':'#ffd21f';c.stroke();
+ if(mode==='place'){c.beginPath();c.moveTo(ring.x-10*u,ring.y);c.lineTo(ring.x+10*u,ring.y);c.moveTo(ring.x,ring.y-10*u);c.lineTo(ring.x,ring.y+10*u);c.stroke();c.fillStyle='#ffd21f';c.beginPath();c.arc(ring.x+ring.r*.7071,ring.y+ring.r*.7071,9*u,0,7);c.fill()}}
+new ResizeObserver(()=>overlay()).observe(draw);
+function show(m){mode=m;$('idle').hidden=m!=='idle';$('place').hidden=m!=='place';$('hud').hidden=$('end').hidden=m!=='track';document.body.classList.toggle('live',m==='track');$('stage').classList.toggle('placing',m==='place');vid.hidden=kind==='sim';sim.hidden=kind!=='sim';overlay()}
+function closeSrc(text){gen++;stream?.getTracks().forEach(t=>t.stop());stream=null;vid.pause();vid.srcObject=null;vid.removeAttribute('src');vid.load();if(url)URL.revokeObjectURL(url);url=null;trk=null;trail=[];kind='sim';ring=scene(0);if(text)$('msg').textContent=text;show('idle')}
+function setRing(){const m=Math.min(vw(),vh());$('size').min=m*.03;$('size').max=m*.5;ring={x:vw()/2,y:vh()/2,r:m*.18};$('size').value=ring.r;tip()}
+function tip(){if(!ring||mode==='track')return;$('size').value=ring.r;const f=fps(),small=ring.r*2<Math.min(vw(),vh())*.1;
+ $('tip').textContent=small?'The plate is small in the picture. Move the phone closer for a steadier reading.':kind==='camera'&&f&&f<24?`The camera is giving ${f.toFixed(0)} frames per second. More light usually raises that.`:'Drag the ring onto the plate and match its outer edge.'+(kind==='camera'&&f?` Camera: ${f.toFixed(0)} fps.`:'')}
+const fps=()=>{if(stamps.length<8)return 0;const a=stamps.slice(-40),d=a.slice(1).map((t,i)=>t-a[i]).sort((x,y)=>x-y);return 1000/d[d.length>>1]};
+
+/* sources */
+async function openCam(){if(!navigator.mediaDevices?.getUserMedia)return closeSrc('Live camera is not available here. Open this page in Safari or Chrome, or measure a video.');
+ try{gen++;stream?.getTracks().forEach(t=>t.stop());stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing,width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}}});
+  kind='camera';vid.hidden=false;vid.srcObject=stream;await vid.play();ready()}
+ catch(e){closeSrc(e.name==='NotFoundError'?'No camera was found. You can measure a recorded video.':'The camera is blocked here. Allow it for this app in your phone settings, or open the page in Safari or Chrome. You can also measure a recorded video.')}}
+async function openFile(f){closeSrc();kind='video';url=URL.createObjectURL(f);const g=gen;vid.src=url;vid.hidden=false;
+ try{await new Promise((r,j)=>{vid.onloadeddata=r;vid.onerror=()=>j();vid.load();setTimeout(j,20000)});if(g!==gen)return;await vid.play().then(()=>vid.pause()).catch(()=>{});vid.currentTime=0;ready()}
+ catch{if(g===gen)closeSrc('This browser could not open that video. Try an MP4 at normal speed.')}}
+function ready(){samples=[];stamps=[];lastT=-1;$('seekL').hidden=kind!=='video';$('seek').value=0;$('flip').hidden=kind!=='camera';show('place');setRing();overlay();loop(++gen)}
+function loop(g){const again=()=>loop(g);
+ if(kind==='sim')requestAnimationFrame(n=>{if(g===gen){frame(n,null);again()}});
+ else if(vid.requestVideoFrameCallback)vid.requestVideoFrameCallback((n,m)=>{if(g===gen){frame(n,m);again()}});
+ else requestAnimationFrame(n=>{if(g===gen){if(vid.currentTime!==lastT||kind==='camera')frame(n,{mediaTime:vid.currentTime});again()}})}
+// Use the camera's own time stamps when they are present and keep pace with real time
+function pickClock(){for(const k of['captureTime','mediaTime']){const s=samples;if(s.length<6||!s.every((x,i)=>Number.isFinite(x[k])&&(!i||x[k]>s[i-1][k])))continue;const e=s[s.length-1],q=(e[k]-s[0][k])/(e.now-s[0].now);if(q>.9&&q<1.1)return k}return'now'}
+let t0=0;
+function frame(now,m){
+ if(kind!=='sim'){stamps.push(now);if(stamps.length>60)stamps.shift();if(m){samples.push({now,captureTime:m.captureTime,mediaTime:m.mediaTime*1000});if(samples.length>30)samples.shift()}}
+ if(mode==='place'){if(stamps.length%30===0)tip();return}
+ if(mode!=='track')return;
+ let t;if(kind==='sim'){if(!t0)t0=now;t=(now-t0)/1000;scene(demoY(t));if(t>segs.end)return endSet()}
+ else if(kind==='video')t=m.mediaTime;else t=(clock==='captureTime'?m.captureTime:clock==='mediaTime'?m.mediaTime*1000:now)/1000;
+ if(t<=lastT)return;lastT=t;
+ const k=work.width/vw(),px=grab();
+ if(!trk){trk=new V.PlateTracker(px,work.width,work.height,ring.x*k,ring.y*k,ring.r*k);if(!(trk.contrast>4)){trk=null;endSet();$('tip').textContent='The plate has to be fully in the picture and stand out from the background. Move the ring or add light.'}return}
+ const perM=2*ring.r*k/diaM(),p=trk.update(px,t,perM);
+ if(p.ok){ring.x=p.x/k;ring.y=p.y/k;if(p.jump){det.reset();trail=[];vel=[]}
+  trail.push({t,x:ring.x,y:ring.y});while(trail[0].t<t-2.5)trail.shift();
+  vel.push({t,y:-p.y/perM});if(vel.length>12)vel.shift();
+  const r=det.push(t,-p.y/perM);if(r)addRep(r);
+  if(vel.length>4)$('hv').textContent=V.velAt(vel,vel.length-3,.07).toFixed(2)+' m/s'}
+ const lost=trk.lost>4;$('hs').textContent=lost?'Plate lost, looking for it':kind==='sim'?'Demo':kind==='video'?'Measuring at half speed':'Tracking';
+ overlay()}
+function grab(){wc.imageSmoothingQuality='medium';wc.drawImage(el(),0,0,work.width,work.height);return wc.getImageData(0,0,work.width,work.height).data}
+
+/* a set */
+async function startSet(){if(mode==='track')return;const e=EX[cfg.ex],s=Math.min(1,V.T/(2*ring.r));work.width=Math.round(vw()*s);work.height=Math.round(vh()*s);
+ cur={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),at:Date.now(),ex:cfg.ex,load:+cfg.load||0,unit:cfg.unit,src:kind==='video'?'video':'camera',reps:[]};
+ if(kind==='sim')Object.assign(cur,{demo:true,ex:'squat',load:225,unit:'lb'});
+ const x=kind==='sim'?EX.squat:e;det=new V.RepDetector({minRom:x.rom,needDescent:!!x.top});clock=pickClock();trk=null;trail=[];vel=[];lastT=-1;t0=0;stopped=false;
+ $('big').textContent='0.00';$('sub').textContent='Lift when ready';$('hv').textContent='';$('hb').classList.remove('stop');renderNow();show('track');$('end').focus();
+ try{ac=ac||new AudioContext();ac.resume();if(cfg.voice&&kind==='camera'){const u=new SpeechSynthesisUtterance('Ready');speechSynthesis.speak(u)}}catch{}
+ try{wake=await navigator.wakeLock?.request('screen')}catch{}
+ if(kind==='video'){vid.playbackRate=.5;vid.onended=()=>{if(mode==='track'){const r=det.flush();if(r)addRep(r);endSet()}};vid.play().catch(()=>endSet())}}
+function endSet(){if(mode!=='track')return;try{wake?.release()}catch{}wake=null;trail=[];if(kind==='video')vid.pause();const demo=kind==='sim';trk=null;
+ if(demo){closeSrc('That was an animated lift, measured the same way as a real one.')}else{show('place');tip();if(cur.reps.length)$('tip').textContent='Set saved. Check the ring still fits the plate, then start the next one.'}
+ renderNow();renderLog();chart()}
+const best=(s,k)=>Math.max(0,...s.reps.map(r=>r[k])),pct=(s,r)=>{const k=exOf(s).m,b=best(s,k);return b?(1-r[k]/b)*100:0};
+function addRep(r){cur.reps.push({mv:+r.mv.toFixed(3),pv:+r.pv.toFixed(3),rom:+r.rom.toFixed(3),dur:+r.dur.toFixed(2)});save(cur);
+ const e=exOf(cur),v=r[e.m],loss=pct(cur,cur.reps[cur.reps.length-1]),lim=+cfg.vl;
+ $('big').textContent=v.toFixed(2);$('sub').textContent=`Rep ${cur.reps.length}, ${e.m==='mv'?'mean':'peak'} m/s`+(loss>=1?`, ${loss.toFixed(0)}% off best`:'');
+ const over=lim&&loss>=lim;$('hb').classList.toggle('stop',!!over);
+ if(kind==='camera'){if(cfg.voice)try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(v.toFixed(2)+(over&&!stopped?'. Stop.':'')))}catch{}if(over&&!stopped)beep()}
+ if(over)stopped=true;renderNow()}
+function beep(){try{for(const d of[0,.22]){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g).connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.14)}}catch{}}
+
+/* ring controls */
+const pts=new Map();let grabM=null;
+const toV=e=>{const f=fit();return{x:(e.clientX-f.b.left-f.ox)/f.s,y:(e.clientY-f.b.top-f.oy)/f.s,u:1/f.s}};
+const limit=()=>{ring.r=Math.max(+$('size').min,Math.min(+$('size').max,ring.r));ring.x=Math.max(0,Math.min(vw(),ring.x));ring.y=Math.max(0,Math.min(vh(),ring.y));tip();overlay()};
+draw.addEventListener('pointerdown',e=>{if(mode!=='place')return;try{draw.setPointerCapture(e.pointerId)}catch{}const p=toV(e);pts.set(e.pointerId,p);
+ const d=Math.hypot(p.x-ring.x,p.y-ring.y),hd=Math.hypot(p.x-ring.x-ring.r*.7071,p.y-ring.y-ring.r*.7071);
+ if(pts.size===2){const[a,b]=[...pts.values()];grabM={k:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y),r:ring.r}}
+ else if(hd<30*p.u)grabM={k:'size',o:d-ring.r};else{if(d>ring.r*1.5){ring.x=p.x;ring.y=p.y}grabM={k:'move',x:ring.x-p.x,y:ring.y-p.y};limit()}});
+draw.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!grabM||mode!=='place')return;const p=toV(e);pts.set(e.pointerId,p);
+ if(grabM.k==='pinch'&&pts.size===2){const[a,b]=[...pts.values()];ring.r=grabM.r*Math.hypot(a.x-b.x,a.y-b.y)/grabM.d}
+ else if(grabM.k==='size')ring.r=Math.hypot(p.x-ring.x,p.y-ring.y)-grabM.o;else if(grabM.k==='move'){ring.x=p.x+grabM.x;ring.y=p.y+grabM.y}limit()});
+for(const n of['pointerup','pointercancel'])draw.addEventListener(n,e=>{pts.delete(e.pointerId);grabM=null});
+draw.addEventListener('keydown',e=>{if(mode!=='place')return;const s=vw()/300,k={ArrowLeft:()=>ring.x-=s,ArrowRight:()=>ring.x+=s,ArrowUp:()=>ring.y-=s,ArrowDown:()=>ring.y+=s,'+':()=>ring.r+=s/2,'=':()=>ring.r+=s/2,'-':()=>ring.r-=s/2}[e.key];if(k){e.preventDefault();k();limit()}});
+$('size').oninput=()=>{ring.r=+$('size').value;tip();overlay()};
+$('seek').oninput=()=>{if(kind==='video'&&vid.duration)vid.currentTime=vid.duration*$('seek').value/1000*.98};
+$('snap').onclick=()=>{const s=Math.min(1,60/ring.r);work.width=Math.round(vw()*s);work.height=Math.round(vh()*s);const n=work.width*work.height,g=V.toGray(grab(),n,[.299,.587,.114],new Float32Array(n)),c=V.snapCircle(g,work.width,work.height,ring.x*s,ring.y*s,ring.r*s);
+ if(c){ring={x:c.x/s,y:c.y/s,r:c.r/s};limit();$('tip').textContent='Check that the ring sits on the outer edge, not on an inner rim.'}else $('tip').textContent='No clear edge near the ring. Fit it by hand.'};
+$('cam').onclick=openCam;$('file').onchange=e=>{const f=e.target.files[0];if(f)openFile(f);e.target.value=''};
+$('demo').onclick=()=>{gen++;kind='sim';ring=scene(0);startSet();loop(gen)};
+$('flip').onclick=()=>{facing=facing==='environment'?'user':'environment';openCam()};
+$('close').onclick=()=>closeSrc('Fit the ring to a plate and lift. Every rep is measured in m/s.');$('start').onclick=startSet;$('end').onclick=endSet;
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='track')endSet()});
+
+/* results */
+const repRows=s=>{const e=exOf(s),k=e.m,mx=Math.max(best(s,k),.01),lim=+cfg.vl;return`<div class="reps"><div class="rep h"><span></span><span>${k==='mv'?'Mean':'Peak'} m/s</span><span>${k==='mv'?'Peak':'Mean'}</span><span>Loss</span><span>Travel</span><span></span></div>`+s.reps.map((r,i)=>{const l=pct(s,r),o=lim&&l>=lim;
+ return`<div class="rep${o?' over':''}"><span>${i+1}</span><span style="display:grid;grid-template-columns:2.8em 1fr;align-items:center"><b>${r[k].toFixed(2)}</b><span class="tr"><i style="width:${(r[k]/mx*100).toFixed(1)}%"></i></span></span><span>${r[k==='mv'?'pv':'mv'].toFixed(2)}</span><span class="l">${l<.5?'0%':'-'+l.toFixed(0)+'%'}</span><span>${s.unit==='lb'?(r.rom/.0254).toFixed(1)+' in':(r.rom*100).toFixed(0)+' cm'}</span><button class="x" data-set="${s.id}" data-rep="${i}" aria-label="Delete rep ${i+1}">×</button></div>`}).join('')+'</div>'};
+const ldt=s=>s.load?`${+s.load.toFixed(1)} ${s.unit}`:'No load';
+const lastLoss=s=>s.reps.length?pct(s,s.reps[s.reps.length-1]):0;
+function renderNow(){const s=cur||sets()[0];if(!s||!s.reps.length){$('now').innerHTML='<h2>No reps yet</h2><p class="dim" style="margin-top:6px">Each rep appears here with its velocity, loss from your best rep and range of motion.</p>';return}
+ const k=exOf(s).m,avg=s.reps.reduce((a,r)=>a+r[k],0)/s.reps.length;
+ $('now').innerHTML=`<h2>${exOf(s).n}, ${ldt(s)}</h2><div class="fig" style="margin:12px 0 16px"><div><span class="num">${best(s,k).toFixed(2)}</span>best m/s</div><div><span class="num">${avg.toFixed(2)}</span>set average</div><div><span class="num">${lastLoss(s).toFixed(0)}%</span>loss at last rep</div></div>${repRows(s)}${s.demo?`<p class="dim" style="margin-top:12px">Demo set, not saved. The animation moved at ${DEMO.map(v=>v.toFixed(2)).join(', ')} m/s.</p>`:''}`}
+let open=new Set();
+function renderLog(){const L=sets();$('csv').hidden=!L.length||!canSave;if(!L.length){$('log').innerHTML='<p class="dim">Sets you record are saved here, grouped by day.</p>';return}
+ let day='',h='';for(const s of L.slice(0,300)){const d=new Date(s.at).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',year:'numeric'});if(d!==day){if(day)h+='</div>';h+=`<div class="log"><h3>${d}</h3>`;day=d}
+  h+=`<details data-id="${s.id}"${open.has(s.id)?' open':''}><summary><b>${exOf(s).n}</b><span>${ldt(s)} × ${s.reps.length}</span><span>${best(s,exOf(s).m).toFixed(2)} m/s</span><span class="dim">-${lastLoss(s).toFixed(0)}%</span></summary><div>${repRows(s)}<div class="row"><label for="l-${s.id}" style="width:130px">Load, ${s.unit}<input id="l-${s.id}" data-load="${s.id}" type="number" inputmode="decimal" min="0" step="any" value="${s.load||''}"></label><button data-del="${s.id}" style="align-self:end">Delete set</button></div></div></details>`}
+ $('log').innerHTML=h+'</div>'}
+$('log').addEventListener('toggle',e=>{const i=e.target.dataset?.id;if(i)e.target.open?open.add(i):open.delete(i)},true);
+$('log').addEventListener('change',e=>{const s=all.get(e.target.dataset.load);if(s){s.load=Math.max(0,+e.target.value||0);save(s);refresh()}});
+const refresh=()=>{renderNow();renderLog();chart()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rep],[data-del]');if(!b)return;const id=b.dataset.set||b.dataset.del,s=cur?.id===id?cur:all.get(id);if(!s)return;const old=JSON.parse(JSON.stringify(s));
+ if(b.dataset.del){all.set(id,{id,del:true,upd:Date.now()});persist();push(id);if(cur?.id===id)cur=null}else{s.reps.splice(+b.dataset.rep,1);save(s)}
+ refresh();toast(b.dataset.del?'Set deleted.':'Rep deleted.',()=>{if(cur?.id===id||(b.dataset.del&&!cur))cur=old;save(old);refresh()})});
+let tt;function toast(m,undo){const b=$('toast');b.firstChild.textContent=m;b.lastChild.hidden=!undo;b.lastChild.onclick=()=>{b.hidden=true;undo?.()};b.hidden=false;clearTimeout(tt);tt=setTimeout(()=>b.hidden=true,6000)}
+
+/* load-velocity chart for the chosen lift, last 8 weeks */
+function chart(){const e=EX[cfg.ex],u=cfg.unit,conv=s=>s.unit===u?s.load:u==='kg'?s.load*KG:s.load/KG,P=sets().filter(s=>s.ex===cfg.ex&&s.load>0&&s.at>Date.now()-56*864e5).map(s=>({load:conv(s),v:best(s,e.m),at:s.at}));
+ const mvt=+(cfg.mvt[cfg.ex]??e.mvt);$('mvt').value=mvt||'';$('mvtL').hidden=$('mvtS').hidden=!e.mvt;
+ $('lvT').textContent=e.n+': load and velocity';$('lvS').textContent=`Best rep of each set, ${e.m==='mv'?'mean':'peak'} velocity in m/s, last 8 weeks.`;
+ const loads=P.map(p=>p.load),lo=Math.min(...loads),hi=Math.max(...loads),enough=new Set(loads.map(x=>Math.round(x))).size>=3&&hi-lo>=hi*.2,f=enough?V.loadVelocity(P,mvt):null,est=f&&e.mvt&&mvt>0&&f.max>=hi*.9?f.max:0;
+ $('rm').textContent=est?`${Math.round(est)} ${u}`:'';$('rmS').textContent=!e.mvt?'This lift has no max estimate, since its velocity at 1RM is not well established. The chart still tracks your speed at each load.':est?`estimated 1RM from ${P.length} sets. Expect it to be off by several percent, more if your heaviest set was light.`:enough?'These sets do not fall on a usable line yet. Lift each load as fast as you can, and check that the loads are entered correctly.':'Record at least three different loads, the heaviest at least 25% above the lightest, to estimate your 1RM.';
+ const s=$('lv'),W=s.clientWidth||320,H=300,l=38,b=30,r=16,t=12;s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const x1=Math.max(est||0,P.length?hi:u==='kg'?100:225)*1.08,x0=P.length?Math.max(0,lo*.8):0,y1=Math.max(1,...P.map(p=>p.v))*1.1,X=v=>l+(v-x0)/(x1-x0)*(W-l-r),Y=v=>H-b-v/y1*(H-b-t);
+ const nice=(a,z,n)=>{const q=(z-a)/n,m=10**Math.floor(Math.log10(q)),k=[1,2,2.5,5,10].map(i=>i*m).find(i=>i>=q),o=[];for(let i=Math.ceil(a/k)*k;i<=z;i+=k)o.push(+i.toFixed(4));return o};
+ let g=nice(0,y1,4).map(v=>`<line x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-8}" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('')+nice(x0,x1,W<420?4:6).map(v=>`<text x="${X(v)}" y="${H-8}" text-anchor="middle">${v}${v===nice(x0,x1,W<420?4:6).at(-1)?' '+u:''}</text>`).join('');
+ if(f)g+=`<line x1="${X(lo)}" y1="${Y(f.b+f.k*lo)}" x2="${X(est||hi)}" y2="${Y(f.b+f.k*(est||hi))}" stroke="var(--blue)" stroke-width="2"/>`;
+ if(est)g+=`<circle cx="${X(est)}" cy="${Y(mvt)}" r="5" fill="none" stroke="var(--ink)" stroke-width="2"/><text x="${X(est)}" y="${Y(mvt)+22}" text-anchor="end" style="fill:var(--ink);font-weight:600">1RM about ${Math.round(est)}</text>`;
+ g+=P.map(p=>{const n=`${+p.load.toFixed(1)} ${u}: ${p.v.toFixed(2)} m/s, ${new Date(p.at).toLocaleDateString(undefined,{month:'short',day:'numeric'})}`;return`<g class="pt" tabindex="0" role="img" aria-label="${n}" data-n="${n}"><circle cx="${X(p.load)}" cy="${Y(p.v)}" r="16" style="r:16px" fill="transparent"/><circle cx="${X(p.load)}" cy="${Y(p.v)}" r="5" fill="var(--blue)" stroke="var(--soft)" stroke-width="2"/></g>`}).join('');
+ if(!P.length)g+=`<text x="${(W+l)/2}" y="${H/2}" text-anchor="middle">Sets with a load entered are plotted here</text>`;
+ s.innerHTML=g+`<text id="tipT" x="${W-r}" y="${t+6}" text-anchor="end" style="fill:var(--ink);font-weight:600"></text>`}
+for(const n of['pointerover','focusin'])$('lv').addEventListener(n,e=>{const p=e.target.closest('.pt');$('tipT').textContent=p?p.dataset.n:''});
+$('mvt').onchange=()=>{const v=+$('mvt').value;if(v>0)cfg.mvt[cfg.ex]=v;else delete cfg.mvt[cfg.ex];store.set('cfg',cfg);chart()};
+let W0=0;const ro=new ResizeObserver(()=>{const w=$('lv').clientWidth;if(w!==W0){W0=w;chart()}});ro.observe($('lv'));
+
+/* export */
+let dl=null,canSave=!window.claude?.use;if(!canSave)claude.use('downloads').then(d=>{dl=d;canSave=!!d;renderLog()}).catch(()=>{});
+$('csv').onclick=async()=>{const p=n=>String(n).padStart(2,'0'),rows=[['date','time','lift','load','unit','rep','mean_mps','peak_mps','rom_m','duration_s','source']];
+ for(const s of sets().reverse()){const d=new Date(s.at);s.reps.forEach((r,i)=>rows.push([`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`,`${p(d.getHours())}:${p(d.getMinutes())}`,exOf(s).n,s.load,s.unit,i+1,r.mv,r.pv,r.rom,r.dur,s.src]))}
+ const data=rows.map(r=>r.join(',')).join('\n');try{if(dl)await dl.save({filename:'bar-speed.csv',data});else{const f=new File([data],'bar-speed.csv',{type:'text/csv'});if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))return await navigator.share({files:[f]});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download='bar-speed.csv';a.click()}}catch(e){if(e.name!=='AbortError')toast('The export was not saved.')}};
+
+/* install and share, only when the page is hosted on its own */
+if(!window.claude?.use){const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone;$('get').hidden=false;$('getL').hidden=false;if(app){$('inst').hidden=true;$('getL').textContent='Share'}
+ let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('install').hidden=false});addEventListener('appinstalled',()=>{$('install').hidden=true;toast('Installed. Open it from your home screen.')});
+ $('install').onclick=async()=>{const a=ask;ask=null;$('install').hidden=true;await a?.prompt()};
+ $('share').onclick=async()=>{const url=location.origin+location.pathname;try{if(navigator.share)await navigator.share({title:'Bar speed',text:'Measure bar speed with your phone camera',url});else{await navigator.clipboard.writeText(url);toast('Link copied.')}}catch(e){if(e.name!=='AbortError')toast('Copy this link: '+url)}};
+ navigator.serviceWorker?.register('sw.js').catch(()=>{});navigator.storage?.persist?.().catch(()=>{})}
+
+ring=scene(0);show('idle');refresh();document.fonts?.ready.then(()=>{if(mode==='idle')scene(0)});
+}</script></body></html>
